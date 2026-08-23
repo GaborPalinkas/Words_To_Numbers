@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>words &rarr; numbers</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <button class="mute" id="mute" title="toggle sound">&#128266; sound on</button>
+  <div class="card" id="card">
+    <h1>words &rarr; numbers</h1>
+    <p class="sub">Type it however you like: <em>twenty-four</em>,
+      <em>twentyfour</em>, <em>twenty4</em>, <em>a million and one</em>.</p>
+    <input id="q" autofocus autocomplete="off" spellcheck="false"
+           placeholder="twelve thousand three hundred forty-five">
+    <div class="out">
+      <div id="reaction" class="reaction"></div>
+      <div id="result" class="hint">waiting for words&hellip;</div>
+    </div>
+    <div class="chips" id="chips"></div>
+  </div>
+  <script src="/app.js"></script>
+</body>
+</html>
