@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -7,7 +7,10 @@
   <link rel="stylesheet" href="./style.css">
 </head>
 <body>
-  <button class="mute" id="mute" title="toggle sound">&#128266; sound on</button>
+  <div class="top-controls">
+    <button class="control-btn" id="theme-toggle" title="toggle light/dark theme">☀️ light mode</button>
+    <button class="control-btn" id="mute" title="toggle sound">🔊 sound on</button>
+  </div>
   <div class="card" id="card">
     <h1>words &rarr; numbers</h1>
     <p class="sub">Type it however you like: <em>twenty-four</em>,

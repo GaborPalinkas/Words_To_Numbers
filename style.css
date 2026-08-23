@@ -1,28 +1,53 @@
-:root {
-  --bg: #0e0f13; --card: #171923; --edge: #262a38;
-  --ink: #e8eaf2; --dim: #8b90a4; --good: #6ee7a8; --bad: #ff7a8a;
+:root, [data-theme="dark"] {
+  --bg: #0e0f13;
+  --card: #171923;
+  --edge: #262a38;
+  --ink: #e8eaf2;
+  --dim: #8b90a4;
+  --good: #6ee7a8;
+  --bad: #ff7a8a;
   --glow: #7c8cff;
+  --input-bg: #0f1118;
+  --chip-bg: #0f1118;
+  --card-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
 }
+
+[data-theme="light"] {
+  --bg: #f2f4f8;
+  --card: #ffffff;
+  --edge: #dbe0ea;
+  --ink: #111424;
+  --dim: #62677d;
+  --good: #059669;
+  --bad: #e11d48;
+  --glow: #4f46e5;
+  --input-bg: #f8fafc;
+  --chip-bg: #f1f4f9;
+  --card-shadow: 0 20px 45px rgba(0, 0, 0, 0.08);
+}
+
 * { box-sizing: border-box; }
 body {
   margin: 0; min-height: 100vh; background: var(--bg); color: var(--ink);
   font: 16px/1.5 ui-sans-serif, system-ui, -apple-system, sans-serif;
   display: grid; place-items: center; padding: 24px; overflow: hidden;
+  transition: background 0.25s ease, color 0.25s ease;
 }
 .card {
   width: min(680px, 100%); background: var(--card);
   border: 1px solid var(--edge); border-radius: 18px; padding: 32px;
-  box-shadow: 0 24px 60px #0008; position: relative; z-index: 2;
+  box-shadow: var(--card-shadow); position: relative; z-index: 2;
+  transition: background 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease;
 }
-h1 { margin: 0 0 4px; font-size: 20px; letter-spacing: -.01em; }
+h1 { margin: 0 0 4px; font-size: 20px; letter-spacing: -.01em; color: var(--ink); }
 p.sub { margin: 0 0 24px; color: var(--dim); font-size: 14px; }
 input {
   width: 100%; padding: 16px 18px; font-size: 20px;
-  background: #0f1118; color: var(--ink);
+  background: var(--input-bg); color: var(--ink);
   border: 1px solid var(--edge); border-radius: 12px; outline: none;
-  transition: border-color .15s, box-shadow .15s;
+  transition: border-color .15s, box-shadow .15s, background .25s, color .25s;
 }
-input:focus { border-color: var(--glow); box-shadow: 0 0 0 4px #7c8cff22; }
+input:focus { border-color: var(--glow); box-shadow: 0 0 0 4px rgba(124, 140, 255, 0.2); }
 .out {
   margin-top: 24px; min-height: 120px; display: grid; place-items: center;
   text-align: center;
@@ -47,15 +72,16 @@ input:focus { border-color: var(--glow); box-shadow: 0 0 0 4px #7c8cff22; }
 @keyframes slam {
   from { transform: scale(2.2) rotate(-6deg); opacity: 0; filter: blur(6px) }
 }
-.reaction.t4 { color: #ffd166 }
-.reaction.t5 { color: #ff9f6e }
+.reaction.t4 { color: #d97706 }
+.reaction.t5 { color: #ea580c }
 .reaction.t6 { color: var(--bad); font-size: clamp(13px, 4vw, 21px) }
 .err { color: var(--bad); font-size: 15px; font-family: ui-monospace, monospace; }
 .hint { color: var(--dim); font-size: 15px; }
 .chips { margin-top: 22px; display: flex; flex-wrap: wrap; gap: 8px; }
 .chip {
   padding: 6px 12px; font-size: 13px; color: var(--dim); cursor: pointer;
-  background: #0f1118; border: 1px solid var(--edge); border-radius: 999px;
+  background: var(--chip-bg); border: 1px solid var(--edge); border-radius: 999px;
+  transition: color 0.15s ease, border-color 0.15s ease, background 0.25s ease;
 }
 .chip:hover { color: var(--ink); border-color: var(--glow); }
 
@@ -90,7 +116,7 @@ input:focus { border-color: var(--glow); box-shadow: 0 0 0 4px #7c8cff22; }
 .flyword {
   position: fixed; z-index: 8; pointer-events: none; user-select: none;
   font-weight: 900; text-transform: uppercase; letter-spacing: .02em;
-  white-space: nowrap; text-shadow: 0 4px 24px #000a;
+  white-space: nowrap; text-shadow: 0 4px 24px rgba(0, 0, 0, 0.4);
   animation: flyword var(--life) cubic-bezier(.15,1.5,.4,1) forwards;
 }
 @keyframes flyword {
@@ -104,9 +130,15 @@ input:focus { border-color: var(--glow); box-shadow: 0 0 0 4px #7c8cff22; }
          opacity: 0; filter: blur(3px) }
 }
 
-.mute {
-  position: fixed; top: 14px; right: 16px; z-index: 20; cursor: pointer;
-  background: var(--card); border: 1px solid var(--edge); color: var(--dim);
-  border-radius: 999px; padding: 6px 12px; font-size: 13px;
+.top-controls {
+  position: fixed; top: 14px; right: 16px; z-index: 20;
+  display: flex; gap: 8px; align-items: center;
 }
-.mute:hover { color: var(--ink); border-color: var(--glow); }
+
+.control-btn {
+  background: var(--card); border: 1px solid var(--edge); color: var(--dim);
+  border-radius: 999px; padding: 6px 12px; font-size: 13px; cursor: pointer;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+  transition: color 0.15s, border-color 0.15s, background 0.25s;
+}
+.control-btn:hover { color: var(--ink); border-color: var(--glow); }

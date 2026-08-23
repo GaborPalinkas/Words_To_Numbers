@@ -159,6 +159,37 @@ const result = document.getElementById('result');
 const reaction = document.getElementById('reaction');
 const card = document.getElementById('card');
 const muteBtn = document.getElementById('mute');
+const themeToggleBtn = document.getElementById('theme-toggle');
+
+/* ---------------------------------------------------------------- theme */
+let currentTheme = 'dark';
+try {
+  const saved = localStorage.getItem('theme');
+  if (saved === 'light' || saved === 'dark') {
+    currentTheme = saved;
+  } else if (window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches) {
+    currentTheme = 'light';
+  }
+} catch (e) {}
+
+applyTheme(currentTheme);
+
+function applyTheme(theme) {
+  currentTheme = theme;
+  document.documentElement.setAttribute('data-theme', theme);
+  if (themeToggleBtn) {
+    themeToggleBtn.innerHTML = theme === 'dark' ? '☀️ light mode' : '🌙 dark mode';
+  }
+}
+
+if (themeToggleBtn) {
+  themeToggleBtn.onclick = () => {
+    const next = currentTheme === 'dark' ? 'light' : 'dark';
+    applyTheme(next);
+    try { localStorage.setItem('theme', next); } catch (e) {}
+    q.focus();
+  };
+}
 
 const EXAMPLES = [
   'twentyfour', 'forty-two', 'twenty4',
