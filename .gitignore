@@ -3,3 +3,7 @@ __pycache__/
 *$py.class
 .DS_Store
 Thumbs.db
+
+# Local working docs (not part of the published project)
+DOCUMENTATION.md
+WORDS-TO-NUMBERS-HANDOFF.md

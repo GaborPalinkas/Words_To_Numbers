@@ -1,15 +1,51 @@
-/* ------------------------------------------------ words_to_number parser */
+/**
+ * ============================================================================
+ * app.js - NumberThingy Frontend Engine
+ * ============================================================================
+ * Features:
+ *   1. Zero-dependency English Number Word Parser (using BigInt)
+ *   2. Procedural Web Audio API sound synthesis (human vocal formants, cheering)
+ *   3. Dynamic visual reactions, particle effects, and screen shaking
+ *   4. System-aware Light / Dark mode with local storage persistence
+ *   5. Auto-fitting responsive typography
+ */
+
+/* ==========================================================================
+   1. Number Word Parser Vocabulary & Rules
+   ========================================================================== */
+
 const UNITS = {
-  zero: 0, one: 1, two: 2, three: 3, four: 4, five: 5,
-  six: 6, seven: 7, eight: 8, nine: 9, ten: 10,
-  eleven: 11, twelve: 12, thirteen: 13, fourteen: 14,
-  fifteen: 15, sixteen: 16, seventeen: 17, eighteen: 18,
+  zero: 0,
+  one: 1,
+  two: 2,
+  three: 3,
+  four: 4,
+  five: 5,
+  six: 6,
+  seven: 7,
+  eight: 8,
+  nine: 9,
+  ten: 10,
+  eleven: 11,
+  twelve: 12,
+  thirteen: 13,
+  fourteen: 14,
+  fifteen: 15,
+  sixteen: 16,
+  seventeen: 17,
+  eighteen: 18,
   nineteen: 19,
 };
 
 const TENS = {
-  twenty: 20, thirty: 30, forty: 40, fifty: 50,
-  sixty: 60, seventy: 70, eighty: 80, ninety: 90,
+  twenty: 20,
+  thirty: 30,
+  forty: 40,
+  fifty: 50,
+  sixty: 60,
+  seventy: 70,
+  eighty: 80,
+  ninety: 90,
 };
 
 const SCALES = {
@@ -20,45 +56,17 @@ const SCALES = {
 };
 
 const ORDINALS = {
-  first: 'one', second: 'two', third: 'three', fifth: 'five',
-  eighth: 'eight', ninth: 'nine', twelfth: 'twelve',
+  first: 'one',
+  second: 'two',
+  third: 'three',
+  fifth: 'five',
+  eighth: 'eight',
+  ninth: 'nine',
+  twelfth: 'twelve',
 };
 
 const NEGATIVES = new Set(['negative', 'minus']);
 const FILLER = new Set(['and', 'a']);
-
-function tokenize(text) {
-  const tokens = [];
-  let run = [];
-  let runIsDigit = false;
-  for (const char of text.toLowerCase()) {
-    const isLetter = char >= 'a' && char <= 'z';
-    const isDigit = char >= '0' && char <= '9';
-    if ((isLetter || isDigit) && run.length > 0 && isDigit === runIsDigit) {
-      run.push(char);
-      continue;
-    }
-    if (run.length > 0) {
-      tokens.push(run.join(''));
-      run = [];
-    }
-    if (isLetter || isDigit) {
-      run = [char];
-      runIsDigit = isDigit;
-    }
-  }
-  if (run.length > 0) {
-    tokens.push(run.join(''));
-  }
-  return tokens;
-}
-
-function normalize(token) {
-  if (ORDINALS[token]) return ORDINALS[token];
-  if (token.endsWith('ieth')) return token.slice(0, -4) + 'y';
-  if (token.endsWith('th')) return token.slice(0, -2);
-  return token;
-}
 
 const VALUE_WORDS = new Set([
   ...Object.keys(UNITS),
@@ -67,10 +75,64 @@ const VALUE_WORDS = new Set([
   ...Object.keys(SCALES),
 ]);
 
+/* ==========================================================================
+   2. Tokenization, Segmentation & Normalization Engine
+   ========================================================================== */
+
+/**
+ * Splits input text into discrete lowercase word and numeric tokens.
+ * Letters and numbers never share a token (e.g. 'twenty4' -> ['twenty', '4']).
+ */
+function tokenize(text) {
+  const tokens = [];
+  let run = [];
+  let runIsDigit = false;
+
+  for (const char of text.toLowerCase()) {
+    const isLetter = char >= 'a' && char <= 'z';
+    const isDigit = char >= '0' && char <= '9';
+
+    if ((isLetter || isDigit) && run.length > 0 && isDigit === runIsDigit) {
+      run.push(char);
+      continue;
+    }
+
+    if (run.length > 0) {
+      tokens.push(run.join(''));
+      run = [];
+    }
+
+    if (isLetter || isDigit) {
+      run = [char];
+      runIsDigit = isDigit;
+    }
+  }
+
+  if (run.length > 0) {
+    tokens.push(run.join(''));
+  }
+
+  return tokens;
+}
+
+/**
+ * Normalizes ordinals into cardinals (e.g. 'twentieth' -> 'twenty').
+ */
+function normalize(token) {
+  if (ORDINALS[token]) return ORDINALS[token];
+  if (token.endsWith('ieth')) return token.slice(0, -4) + 'y';
+  if (token.endsWith('th')) return token.slice(0, -2);
+  return token;
+}
+
 function isValueWord(token) {
   return VALUE_WORDS.has(normalize(token));
 }
 
+/**
+ * Recursively splits concatenated words using longest-prefix matching.
+ * Returns null if the whole string cannot be partitioned into valid number words.
+ */
 function splitRunTogether(token) {
   if (!token) return [];
   for (let end = token.length; end > 0; end--) {
@@ -85,6 +147,9 @@ function splitRunTogether(token) {
   return null;
 }
 
+/**
+ * Expands all tokens into verified components, raising errors for invalid words.
+ */
 function expand(tokens) {
   const words = [];
   for (const token of tokens) {
@@ -94,13 +159,16 @@ function expand(tokens) {
     }
     const parts = splitRunTogether(token);
     if (parts === null) {
-      throw new Error(`'${token}' is not a number word`);
+      throw new Error(`'${token}' is not a valid number word`);
     }
     words.push(...parts);
   }
   return words;
 }
 
+/**
+ * Formats arbitrary precision BigInt numbers with standard comma separators.
+ */
 function formatBigInt(val) {
   const isNegative = val < 0n;
   const absStr = (isNegative ? -val : val).toString();
@@ -108,6 +176,9 @@ function formatBigInt(val) {
   return isNegative ? `-${formatted}` : formatted;
 }
 
+/**
+ * Parses an English number phrase into an arbitrary precision BigInt.
+ */
 function wordsToNumber(text) {
   let negative = false;
   let total = 0n;
@@ -119,7 +190,7 @@ function wordsToNumber(text) {
 
     if (NEGATIVES.has(word)) {
       if (seenValue) {
-        throw new Error(`unexpected '${token}' after a number`);
+        throw new Error(`Unexpected negative '${token}' after number values`);
       }
       negative = true;
     } else if (/^\d+$/.test(word)) {
@@ -141,19 +212,22 @@ function wordsToNumber(text) {
     } else if (FILLER.has(word)) {
       continue;
     } else {
-      throw new Error(`'${token}' is not a number word`);
+      throw new Error(`'${token}' is not a valid number word`);
     }
   }
 
   if (!seenValue) {
-    throw new Error(`no number words found in '${text}'`);
+    throw new Error(`No number words found in '${text}'`);
   }
 
   const result = total + current;
   return negative ? -result : result;
 }
 
-/* ------------------------------------------------------------- UI & Audio */
+/* ==========================================================================
+   3. DOM Elements & State
+   ========================================================================== */
+
 const q = document.getElementById('q');
 const result = document.getElementById('result');
 const reaction = document.getElementById('reaction');
@@ -161,12 +235,62 @@ const card = document.getElementById('card');
 const muteBtn = document.getElementById('mute');
 const themeToggleBtn = document.getElementById('theme-toggle');
 
-/* ---------------------------------------------------------------- theme */
+const EXAMPLES = [
+  'twentyfour',
+  'forty-two',
+  'twenty4',
+  'twelve thousand three hundred forty-five',
+  'negative one million three hundred thousand',
+  'one trillion',
+  'twenty-first',
+  '3 million 500 thousand',
+];
+
+for (const ex of EXAMPLES) {
+  const btn = document.createElement('button');
+  btn.className = 'chip';
+  btn.textContent = ex;
+  btn.onclick = () => {
+    q.value = ex;
+    q.focus();
+    run();
+  };
+  document.getElementById('chips').append(btn);
+}
+
+// Escalating reactions based on number of digits
+const TIERS = [
+  { upto: 1, say: ['ok.', 'sure', 'a number, technically', 'mhm'] },
+  { upto: 2, say: ['neat', 'not bad', 'respectable', 'fine'] },
+  { upto: 3, say: ['ooh', 'nice one', 'getting somewhere'] },
+  { upto: 5, say: ['WOAH', 'now we are talking', 'BIG', 'oh damn'] },
+  { upto: 6, say: ['OKAY WOW', 'HUGE', 'SIGNIFICANT NUMBER DETECTED'] },
+  { upto: 9, say: ['HOLY SHIT', 'ABSOLUTE UNIT', 'THAT IS A LOT OF NUMBER'] },
+  { upto: 12, say: ['HOLY FUCKING SHITBUCKET', 'GOOD LORD', 'MY GUY WHAT ARE YOU COUNTING'] },
+  { upto: 18, say: ['HOLY FUCKING SHITBUCKET', 'STOP. STOP IT.', 'THIS IS ASTRONOMICAL AND I AM SCARED'] },
+  {
+    upto: Infinity,
+    say: [
+      'I HAVE RUN OUT OF WORDS FOR THIS',
+      'UNHOLY SHITBUCKET OF THE ETERNAL VOID',
+      'THE NUMBER GOES BEYOND MY UNDERSTANDING',
+    ],
+  },
+];
+
+const HOT_COLORS = ['#7c8cff', '#6ee7a8', '#ffd166', '#ff9f6e', '#ff7a8a', '#c792ea', '#66d9ef'];
+const rand = (min, max) => min + Math.random() * (max - min);
+const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+
+/* ==========================================================================
+   4. Theme Management (Light / Dark)
+   ========================================================================== */
+
 let currentTheme = 'dark';
 try {
-  const saved = localStorage.getItem('theme');
-  if (saved === 'light' || saved === 'dark') {
-    currentTheme = saved;
+  const savedTheme = localStorage.getItem('theme');
+  if (savedTheme === 'light' || savedTheme === 'dark') {
+    currentTheme = savedTheme;
   } else if (window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches) {
     currentTheme = 'light';
   }
@@ -179,9 +303,9 @@ function applyTheme(theme) {
   document.documentElement.setAttribute('data-theme', theme);
   if (document.body) {
     document.body.setAttribute('data-theme', theme);
-    document.body.className = theme + '-mode';
+    document.body.className = `${theme}-mode`;
   }
-  document.documentElement.className = theme + '-mode';
+  document.documentElement.className = `${theme}-mode`;
   if (themeToggleBtn) {
     themeToggleBtn.innerHTML = theme === 'dark' ? '☀️ light mode' : '🌙 dark mode';
   }
@@ -189,103 +313,79 @@ function applyTheme(theme) {
 
 if (themeToggleBtn) {
   themeToggleBtn.onclick = () => {
-    const next = currentTheme === 'dark' ? 'light' : 'dark';
-    applyTheme(next);
-    try { localStorage.setItem('theme', next); } catch (e) {}
+    const nextTheme = currentTheme === 'dark' ? 'light' : 'dark';
+    applyTheme(nextTheme);
+    try {
+      localStorage.setItem('theme', nextTheme);
+    } catch (e) {}
     q.focus();
   };
 }
 
-const EXAMPLES = [
-  'twentyfour', 'forty-two', 'twenty4',
-  'twelve thousand three hundred forty-five',
-  'negative one million three hundred thousand',
-  'one trillion', 'twenty-first', '3 million 500 thousand',
-];
-for (const ex of EXAMPLES) {
-  const b = document.createElement('button');
-  b.className = 'chip';
-  b.textContent = ex;
-  b.onclick = () => { q.value = ex; q.focus(); run(); };
-  document.getElementById('chips').append(b);
-}
+/* ==========================================================================
+   5. Procedural Web Audio API Sound Synthesis
+   ========================================================================== */
 
-// Escalating commentary, picked by how many digits the answer has.
-const TIERS = [
-  { upto: 1,        say: ['ok.', 'sure', 'a number, technically', 'mhm'] },
-  { upto: 2,        say: ['neat', 'not bad', 'respectable', 'fine'] },
-  { upto: 3,        say: ['ooh', 'nice one', 'getting somewhere'] },
-  { upto: 5,        say: ['WOAH', 'now we are talking', 'BIG', 'oh damn'] },
-  { upto: 6,        say: ['OKAY WOW', 'HUGE', 'SIGNIFICANT NUMBER DETECTED'] },
-  { upto: 9,        say: ['HOLY SHIT', 'ABSOLUTE UNIT',
-                          'THAT IS A LOT OF NUMBER'] },
-  { upto: 12,       say: ['HOLY FUCKING SHITBUCKET', 'GOOD LORD',
-                          'MY GUY WHAT ARE YOU COUNTING'] },
-  { upto: 18,       say: ['HOLY FUCKING SHITBUCKET', 'STOP. STOP IT.',
-                          'THIS IS ASTRONOMICAL AND I AM SCARED'] },
-  { upto: Infinity, say: ['I HAVE RUN OUT OF WORDS FOR THIS',
-                          'UNHOLY SHITBUCKET OF THE ETERNAL VOID',
-                          'THE NUMBER GOES BEYOND MY UNDERSTANDING'] },
-];
-const HOT = ['#7c8cff', '#6ee7a8', '#ffd166', '#ff9f6e', '#ff7a8a',
-             '#c792ea', '#66d9ef'];
-const rand = (a, b) => a + Math.random() * (b - a);
-const pick = arr => arr[Math.floor(Math.random() * arr.length)];
+let actx = null;
+let muted = false;
 
-/* ---------------------------------------------------------------- sound */
-let actx = null, muted = false;
-try { muted = localStorage.getItem('muted') === '1'; } catch (e) {}
+try {
+  muted = localStorage.getItem('muted') === '1';
+} catch (e) {}
 paintMute();
 
 function paintMute() {
   muteBtn.innerHTML = muted ? '🔇 sound off' : '🔊 sound on';
 }
+
 muteBtn.onclick = () => {
   muted = !muted;
-  try { localStorage.setItem('muted', muted ? '1' : '0'); } catch (e) {}
+  try {
+    localStorage.setItem('muted', muted ? '1' : '0');
+  } catch (e) {}
   paintMute();
   q.focus();
 };
 
 function audio() {
-  const Ctx = window.AudioContext || window.webkitAudioContext;
-  if (!Ctx) return null;
-  if (!actx) actx = new Ctx();
-  if (actx.state === 'suspended') actx.resume();   // typing is the gesture
+  const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+  if (!AudioContextClass) return null;
+  if (!actx) actx = new AudioContextClass();
+  if (actx.state === 'suspended') actx.resume();
   return actx;
 }
 
 let noiseBuf = null;
 function noise(ctx) {
-  // One second of white noise, reused by every clap and cheer-hiss.
   if (!noiseBuf) {
     const frames = ctx.sampleRate;
     noiseBuf = ctx.createBuffer(1, frames, ctx.sampleRate);
-    const d = noiseBuf.getChannelData(0);
-    for (let i = 0; i < frames; i++) d[i] = Math.random() * 2 - 1;
+    const data = noiseBuf.getChannelData(0);
+    for (let i = 0; i < frames; i++) data[i] = Math.random() * 2 - 1;
   }
   return noiseBuf;
 }
 
-function out(ctx, at, dur, vol, pan) {
-  // Shared amp envelope + stereo placement for one sound.
+function createAudioBus(ctx, at, dur, vol, pan) {
   const gain = ctx.createGain();
   gain.gain.setValueAtTime(0.0001, at);
   gain.gain.exponentialRampToValueAtTime(vol, at + Math.min(0.09, dur * 0.2));
   gain.gain.setValueAtTime(vol, at + dur * 0.55);
   gain.gain.exponentialRampToValueAtTime(0.0001, at + dur);
+
   if (ctx.createStereoPanner) {
-    const p = ctx.createStereoPanner();
-    p.pan.value = pan;
-    gain.connect(p).connect(ctx.destination);
+    const panner = ctx.createStereoPanner();
+    panner.pan.value = pan;
+    gain.connect(panner).connect(ctx.destination);
   } else {
     gain.connect(ctx.destination);
   }
   return gain;
 }
 
-// One person going "woo": a buzzing glottal source shaped by the three
-// formants of a /w/ gliding into /u/, with a whoop up in pitch.
+/**
+ * Synthesizes a human vocal formant glide ("woo" sound) using biquad bandpass filters.
+ */
 function wooVoice(ctx, at, f0, dur, vol, pan) {
   const osc = ctx.createOscillator();
   osc.type = 'sawtooth';
@@ -293,213 +393,259 @@ function wooVoice(ctx, at, f0, dur, vol, pan) {
   osc.frequency.exponentialRampToValueAtTime(f0 * 1.22, at + dur * 0.38);
   osc.frequency.exponentialRampToValueAtTime(f0 * 0.92, at + dur);
 
-  const lfo = ctx.createOscillator(), depth = ctx.createGain();
-  lfo.frequency.value = rand(4.5, 6.5);         // vibrato, keeps it human
+  const lfo = ctx.createOscillator();
+  const depth = ctx.createGain();
+  lfo.frequency.value = rand(4.5, 6.5);
   depth.gain.value = f0 * 0.025;
   lfo.connect(depth).connect(osc.frequency);
 
-  const bus = out(ctx, at, dur, vol, pan);
+  const bus = createAudioBus(ctx, at, dur, vol, pan);
 
-  // [start Hz, end Hz, relative level] for F1, F2, F3 of /w/ -> /u/
-  const formants = [[300, 380, 1.0], [620, 900, 0.45], [2300, 2500, 0.12]];
-  for (const [f, fEnd, amp] of formants) {
+  // Formants [F1, F2, F3] modeling /w/ gliding into /u/
+  const formants = [
+    [300, 380, 1.0],
+    [620, 900, 0.45],
+    [2300, 2500, 0.12],
+  ];
+
+  for (const [fStart, fEnd, amp] of formants) {
     const bp = ctx.createBiquadFilter();
     bp.type = 'bandpass';
     bp.Q.value = 7;
-    bp.frequency.setValueAtTime(f, at);
+    bp.frequency.setValueAtTime(fStart, at);
     bp.frequency.linearRampToValueAtTime(fEnd, at + dur * 0.45);
+
     const g = ctx.createGain();
     g.gain.value = amp;
     osc.connect(bp).connect(g).connect(bus);
   }
 
-  // A little breath over the top so it isn't a pure synth tone.
-  const br = ctx.createBufferSource(); br.buffer = noise(ctx); br.loop = true;
-  const brf = ctx.createBiquadFilter();
-  brf.type = 'bandpass'; brf.Q.value = 1.2; brf.frequency.value = 1100;
-  const brg = ctx.createGain(); brg.gain.value = 0.05;
-  br.connect(brf).connect(brg).connect(bus);
+  // Breath noise component
+  const breath = ctx.createBufferSource();
+  breath.buffer = noise(ctx);
+  breath.loop = true;
 
-  osc.start(at); osc.stop(at + dur + 0.05);
-  lfo.start(at); lfo.stop(at + dur + 0.05);
-  br.start(at); br.stop(at + dur + 0.05);
+  const breathFilter = ctx.createBiquadFilter();
+  breathFilter.type = 'bandpass';
+  breathFilter.Q.value = 1.2;
+  breathFilter.frequency.value = 1100;
+
+  const breathGain = ctx.createGain();
+  breathGain.gain.value = 0.05;
+  breath.connect(breathFilter).connect(breathGain).connect(bus);
+
+  osc.start(at);
+  osc.stop(at + dur + 0.05);
+  lfo.start(at);
+  lfo.stop(at + dur + 0.05);
+  breath.start(at);
+  breath.stop(at + dur + 0.05);
 }
 
-function clap(ctx, at, vol, pan) {
+function playClap(ctx, at, vol, pan) {
   const src = ctx.createBufferSource();
   src.buffer = noise(ctx);
   src.playbackRate.value = rand(0.85, 1.2);
+
   const bp = ctx.createBiquadFilter();
-  bp.type = 'bandpass'; bp.Q.value = 1.1;
+  bp.type = 'bandpass';
+  bp.Q.value = 1.1;
   bp.frequency.value = rand(1200, 2200);
+
   const g = ctx.createGain();
   g.gain.setValueAtTime(vol, at);
   g.gain.exponentialRampToValueAtTime(0.0001, at + 0.09);
+
   if (ctx.createStereoPanner) {
-    const p = ctx.createStereoPanner(); p.pan.value = pan;
+    const p = ctx.createStereoPanner();
+    p.pan.value = pan;
     src.connect(bp).connect(g).connect(p).connect(ctx.destination);
   } else {
     src.connect(bp).connect(g).connect(ctx.destination);
   }
-  src.start(at, rand(0, 0.8)); src.stop(at + 0.12);
+
+  src.start(at, rand(0, 0.8));
+  src.stop(at + 0.12);
 }
 
-function whistle(ctx, at, dur, vol, pan) {
+function playWhistle(ctx, at, dur, vol, pan) {
   const osc = ctx.createOscillator();
   osc.type = 'sine';
   osc.frequency.setValueAtTime(1500, at);
   osc.frequency.exponentialRampToValueAtTime(2700, at + dur * 0.25);
   osc.frequency.exponentialRampToValueAtTime(2100, at + dur);
-  const lfo = ctx.createOscillator(), depth = ctx.createGain();
-  lfo.frequency.value = 11; depth.gain.value = 90;   // that piercing warble
+
+  const lfo = ctx.createOscillator();
+  const depth = ctx.createGain();
+  lfo.frequency.value = 11;
+  depth.gain.value = 90;
   lfo.connect(depth).connect(osc.frequency);
-  osc.connect(out(ctx, at, dur, vol, pan));
-  osc.start(at); osc.stop(at + dur + 0.05);
-  lfo.start(at); lfo.stop(at + dur + 0.05);
+
+  osc.connect(createAudioBus(ctx, at, dur, vol, pan));
+  osc.start(at);
+  osc.stop(at + dur + 0.05);
+  lfo.start(at);
+  lfo.stop(at + dur + 0.05);
 }
 
-function playFor(level) {
+function playEscalatingSound(level) {
   if (muted) return;
   const ctx = audio();
   if (!ctx) return;
   const now = ctx.currentTime + 0.02;
 
-  // A crowd: more people, arriving more raggedly, the bigger the number.
-  const people = [1, 1, 2, 3, 5, 8, 12, 16, 22][level];
+  const people = [1, 1, 2, 3, 5, 8, 12, 16, 22][level] || 22;
   const spread = level < 3 ? 0.12 : 0.1 + level * 0.05;
   const vol = Math.min(0.22, 0.16 / Math.sqrt(people)) * (level < 2 ? 0.7 : 1);
 
   for (let i = 0; i < people; i++) {
-    // Mixed voices: some low, some high, nobody exactly in tune.
     const f0 = Math.random() < 0.45 ? rand(115, 165) : rand(195, 275);
-    wooVoice(ctx, now + Math.random() * spread, f0,
-             rand(0.45, 0.55 + level * 0.09), vol * rand(0.7, 1.3),
-             rand(-0.9, 0.9));
+    wooVoice(
+      ctx,
+      now + Math.random() * spread,
+      f0,
+      rand(0.45, 0.55 + level * 0.09),
+      vol * rand(0.7, 1.3),
+      rand(-0.9, 0.9)
+    );
   }
 
-  if (level >= 4) {                       // applause builds behind the woos
+  if (level >= 4) {
     const claps = level * 9;
     for (let i = 0; i < claps; i++) {
-      clap(ctx, now + rand(0.05, 0.5 + level * 0.14),
-           rand(0.03, 0.09), rand(-1, 1));
+      playClap(ctx, now + rand(0.05, 0.5 + level * 0.14), rand(0.03, 0.09), rand(-1, 1));
     }
   }
-  if (level >= 6) whistle(ctx, now + rand(0.15, 0.4), rand(0.4, 0.7),
-                          0.07, rand(-0.6, 0.6));
-  if (level >= 7) {                       // a second wave, the crowd losing it
+
+  if (level >= 6) {
+    playWhistle(ctx, now + rand(0.15, 0.4), rand(0.4, 0.7), 0.07, rand(-0.6, 0.6));
+  }
+
+  if (level >= 7) {
     for (let i = 0; i < people * 0.6; i++) {
-      wooVoice(ctx, now + rand(0.5, 1.1), rand(120, 290),
-               rand(0.5, 1.0), vol * rand(0.6, 1.1), rand(-1, 1));
+      wooVoice(ctx, now + rand(0.5, 1.1), rand(120, 290), rand(0.5, 1.0), vol * rand(0.6, 1.1), rand(-1, 1));
     }
-    whistle(ctx, now + rand(0.7, 1.2), 0.5, 0.06, rand(-0.8, 0.8));
+    playWhistle(ctx, now + rand(0.7, 1.2), 0.5, 0.06, rand(-0.8, 0.8));
   }
 }
 
-/* ---------------------------------------------------------------- shake */
-function quake(el, level) {
+/* ==========================================================================
+   6. Visual Animations & Dynamic Quakes
+   ========================================================================== */
+
+function triggerQuake(el, level) {
   el.classList.remove('quake');
-  void el.offsetWidth;
-  el.style.setProperty('--amp', (1 + level * 1.9).toFixed(1) + 'px');
-  el.style.setProperty('--rot', (level * 0.28).toFixed(2) + 'deg');
-  el.style.setProperty('--qdur', Math.max(0.16, 0.42 - level * 0.03) + 's');
+  void el.offsetWidth; // Force layout reflow
+  el.style.setProperty('--amp', `${(1 + level * 1.9).toFixed(1)}px`);
+  el.style.setProperty('--rot', `${(level * 0.28).toFixed(2)}deg`);
+  el.style.setProperty('--qdur', `${Math.max(0.16, 0.42 - level * 0.03)}s`);
   el.style.setProperty('--qreps', Math.max(1, level - 2));
   el.classList.add('quake');
 }
 
-/* ------------------------------------------------------ words everywhere */
-function spatter(word, level) {
+function spawnFlyingWords(word, level) {
   const count = Math.min(18, level * 2);
   for (let i = 0; i < count; i++) {
     const el = document.createElement('div');
     el.className = 'flyword';
     el.textContent = word;
-    el.style.left = rand(8, 92) + 'vw';
-    el.style.top = rand(8, 92) + 'vh';
-    el.style.color = pick(HOT);
-    el.style.fontSize = rand(14, 20 + level * 5) + 'px';
-    el.style.setProperty('--r0', rand(-90, 90) + 'deg');
-    el.style.setProperty('--r1', rand(-14, 14) + 'deg');
-    el.style.setProperty('--r2', rand(-200, 200) + 'deg');
-    el.style.setProperty('--dx', rand(-160, 160) + 'px');
-    el.style.setProperty('--dy', rand(-220, -40) + 'px');
+    el.style.left = `${rand(8, 92)}vw`;
+    el.style.top = `${rand(8, 92)}vh`;
+    el.style.color = pick(HOT_COLORS);
+    el.style.fontSize = `${rand(14, 20 + level * 5)}px`;
+    el.style.setProperty('--r0', `${rand(-90, 90)}deg`);
+    el.style.setProperty('--r1', `${rand(-14, 14)}deg`);
+    el.style.setProperty('--r2', `${rand(-200, 200)}deg`);
+    el.style.setProperty('--dx', `${rand(-160, 160)}px`);
+    el.style.setProperty('--dy', `${rand(-220, -40)}px`);
     el.style.setProperty('--s', rand(0.5, 1.8).toFixed(2));
-    el.style.setProperty('--life', rand(0.9, 1.7).toFixed(2) + 's');
-    el.style.animationDelay = (i * rand(0.02, 0.07)).toFixed(2) + 's';
+    el.style.setProperty('--life', `${rand(0.9, 1.7).toFixed(2)}s`);
+    el.style.animationDelay = `${(i * rand(0.02, 0.07)).toFixed(2)}s`;
     document.body.append(el);
     setTimeout(() => el.remove(), 2600);
   }
 }
 
-function wooo(digits, level) {
-  // A few emoji per digit, capped, flung from the middle of the card.
+function spawnEmojiBurst(digits, level) {
   const glyphs = ['✨', '🎉', '🥳', '⭐', '💫', '💥', '🔥'];
   const count = Math.min(44, 6 + digits * 3);
-  const r = result.getBoundingClientRect();
+  const rect = result.getBoundingClientRect();
+
   for (let i = 0; i < count; i++) {
-    const s = document.createElement('span');
-    s.className = 'woo';
-    s.textContent = glyphs[i % glyphs.length];
-    s.style.left = (r.left + r.width / 2) + 'px';
-    s.style.top = (r.top + r.height / 2) + 'px';
-    s.style.fontSize = rand(16, 22 + level * 3) + 'px';
+    const span = document.createElement('span');
+    span.className = 'woo';
+    span.textContent = glyphs[i % glyphs.length];
+    span.style.left = `${rect.left + rect.width / 2}px`;
+    span.style.top = `${rect.top + rect.height / 2}px`;
+    span.style.fontSize = `${rand(16, 22 + level * 3)}px`;
+
     const angle = Math.random() * Math.PI * 2;
     const dist = 90 + Math.random() * (200 + level * 60);
-    s.style.setProperty('--dx', Math.cos(angle) * dist + 'px');
-    s.style.setProperty('--dy', Math.sin(angle) * dist + 'px');
-    s.style.setProperty('--rot', (Math.random() * 720 - 360) + 'deg');
-    document.body.append(s);
-    setTimeout(() => s.remove(), 1200);
+    span.style.setProperty('--dx', `${Math.cos(angle) * dist}px`);
+    span.style.setProperty('--dy', `${Math.sin(angle) * dist}px`);
+    span.style.setProperty('--rot', `${Math.random() * 720 - 360}deg`);
+    document.body.append(span);
+    setTimeout(() => span.remove(), 1200);
   }
 }
 
-function react(digits, negative) {
-  const level = TIERS.findIndex(t => digits <= t.upto);
+function triggerReaction(digits, isNegative) {
+  const level = TIERS.findIndex((t) => digits <= t.upto);
   let word = pick(TIERS[level].say);
-  if (negative && Math.random() < 0.4) word = word + ', but backwards';
+  if (isNegative && Math.random() < 0.4) {
+    word = `${word}, but backwards`;
+  }
 
-  reaction.className = 'reaction t' + Math.min(6, Math.max(0, level - 2));
+  reaction.className = `reaction t${Math.min(6, Math.max(0, level - 2))}`;
   reaction.textContent = word;
-  void reaction.offsetWidth;              // restart the animation
+  void reaction.offsetWidth;
   reaction.classList.add('slam');
 
-  quake(card, level);
-  if (level >= 6) quake(document.body, level - 3);   // the room joins in
-  if (level >= 3) spatter(word, level);
-  playFor(level);
+  triggerQuake(card, level);
+  if (level >= 6) triggerQuake(document.body, level - 3);
+  if (level >= 3) spawnFlyingWords(word, level);
+  playEscalatingSound(level);
   return level;
 }
 
-/* ---------------------------------------------------------------- fit */
-function fit(el) {
-  // Shrink until it fits the card, then wrap if even the floor is too wide.
-  const room = el.parentElement.clientWidth;
+/* ==========================================================================
+   7. Typography Auto-Fit & App Execution Flow
+   ========================================================================== */
+
+function autoFitText(el) {
+  const containerWidth = el.parentElement.clientWidth;
   el.classList.remove('wrap');
   let size = 76;
-  el.style.fontSize = size + 'px';
-  while (el.scrollWidth > room && size > 13) {
+  el.style.fontSize = `${size}px`;
+
+  while (el.scrollWidth > containerWidth && size > 13) {
     size -= 2;
-    el.style.fontSize = size + 'px';
+    el.style.fontSize = `${size}px`;
   }
-  if (el.scrollWidth > room) el.classList.add('wrap');
+
+  if (el.scrollWidth > containerWidth) {
+    el.classList.add('wrap');
+  }
 }
 
-/* ---------------------------------------------------------------- main */
-let last = null, seq = 0;
+let lastOutput = null;
+let sequenceId = 0;
 
-function clear(cls, text) {
-  last = null;
-  result.className = cls;
+function clearOutput(className, message) {
+  lastOutput = null;
+  result.className = className;
   result.style.fontSize = '';
-  result.textContent = text;
+  result.textContent = message;
   reaction.className = 'reaction';
   reaction.textContent = '';
 }
 
 function run() {
   const text = q.value;
-  const mine = ++seq;
+  const currentSeq = ++sequenceId;
+
   if (!text.trim()) {
-    clear('hint', 'waiting for words…');
+    clearOutput('hint', 'waiting for words…');
     return;
   }
 
@@ -522,25 +668,28 @@ function run() {
     };
   }
 
-  if (mine !== seq) return;            // a newer keystroke already won
+  if (currentSeq !== sequenceId) return;
+
   if (data.ok) {
-    const fresh = data.display !== last;
+    const isNewValue = data.display !== lastOutput;
     result.className = 'num';
     result.textContent = data.display;
-    fit(result);
-    if (fresh) {
-      void result.offsetWidth;         // restart the CSS animation
+    autoFitText(result);
+
+    if (isNewValue) {
+      void result.offsetWidth;
       result.classList.add('pop');
-      const level = react(data.digits, data.isNegative);
-      wooo(data.digits, level);
+      const level = triggerReaction(data.digits, data.isNegative);
+      spawnEmojiBurst(data.digits, level);
     }
-    last = data.display;
+    lastOutput = data.display;
   } else {
-    clear('err', data.error);
+    clearOutput('err', data.error);
   }
 }
 
+// Event Listeners
 q.addEventListener('input', run);
 addEventListener('resize', () => {
-  if (result.classList.contains('num')) fit(result);
+  if (result.classList.contains('num')) autoFitText(result);
 });
