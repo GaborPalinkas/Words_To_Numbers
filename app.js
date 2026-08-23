@@ -177,6 +177,11 @@ applyTheme(currentTheme);
 function applyTheme(theme) {
   currentTheme = theme;
   document.documentElement.setAttribute('data-theme', theme);
+  if (document.body) {
+    document.body.setAttribute('data-theme', theme);
+    document.body.className = theme + '-mode';
+  }
+  document.documentElement.className = theme + '-mode';
   if (themeToggleBtn) {
     themeToggleBtn.innerHTML = theme === 'dark' ? '☀️ light mode' : '🌙 dark mode';
   }
