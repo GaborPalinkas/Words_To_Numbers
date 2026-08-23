@@ -1,3 +1,159 @@
+/* ------------------------------------------------ words_to_number parser */
+const UNITS = {
+  zero: 0, one: 1, two: 2, three: 3, four: 4, five: 5,
+  six: 6, seven: 7, eight: 8, nine: 9, ten: 10,
+  eleven: 11, twelve: 12, thirteen: 13, fourteen: 14,
+  fifteen: 15, sixteen: 16, seventeen: 17, eighteen: 18,
+  nineteen: 19,
+};
+
+const TENS = {
+  twenty: 20, thirty: 30, forty: 40, fifty: 50,
+  sixty: 60, seventy: 70, eighty: 80, ninety: 90,
+};
+
+const SCALES = {
+  thousand: 1000n,
+  million: 1000000n,
+  billion: 1000000000n,
+  trillion: 1000000000000n,
+};
+
+const ORDINALS = {
+  first: 'one', second: 'two', third: 'three', fifth: 'five',
+  eighth: 'eight', ninth: 'nine', twelfth: 'twelve',
+};
+
+const NEGATIVES = new Set(['negative', 'minus']);
+const FILLER = new Set(['and', 'a']);
+
+function tokenize(text) {
+  const tokens = [];
+  let run = [];
+  let runIsDigit = false;
+  for (const char of text.toLowerCase()) {
+    const isLetter = char >= 'a' && char <= 'z';
+    const isDigit = char >= '0' && char <= '9';
+    if ((isLetter || isDigit) && run.length > 0 && isDigit === runIsDigit) {
+      run.push(char);
+      continue;
+    }
+    if (run.length > 0) {
+      tokens.push(run.join(''));
+      run = [];
+    }
+    if (isLetter || isDigit) {
+      run = [char];
+      runIsDigit = isDigit;
+    }
+  }
+  if (run.length > 0) {
+    tokens.push(run.join(''));
+  }
+  return tokens;
+}
+
+function normalize(token) {
+  if (ORDINALS[token]) return ORDINALS[token];
+  if (token.endsWith('ieth')) return token.slice(0, -4) + 'y';
+  if (token.endsWith('th')) return token.slice(0, -2);
+  return token;
+}
+
+const VALUE_WORDS = new Set([
+  ...Object.keys(UNITS),
+  ...Object.keys(TENS),
+  'hundred',
+  ...Object.keys(SCALES),
+]);
+
+function isValueWord(token) {
+  return VALUE_WORDS.has(normalize(token));
+}
+
+function splitRunTogether(token) {
+  if (!token) return [];
+  for (let end = token.length; end > 0; end--) {
+    const head = token.slice(0, end);
+    if (isValueWord(head)) {
+      const tail = splitRunTogether(token.slice(end));
+      if (tail !== null) {
+        return [head, ...tail];
+      }
+    }
+  }
+  return null;
+}
+
+function expand(tokens) {
+  const words = [];
+  for (const token of tokens) {
+    if (/^\d+$/.test(token) || isValueWord(token) || NEGATIVES.has(token) || FILLER.has(token)) {
+      words.push(token);
+      continue;
+    }
+    const parts = splitRunTogether(token);
+    if (parts === null) {
+      throw new Error(`'${token}' is not a number word`);
+    }
+    words.push(...parts);
+  }
+  return words;
+}
+
+function formatBigInt(val) {
+  const isNegative = val < 0n;
+  const absStr = (isNegative ? -val : val).toString();
+  const formatted = absStr.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  return isNegative ? `-${formatted}` : formatted;
+}
+
+function wordsToNumber(text) {
+  let negative = false;
+  let total = 0n;
+  let current = 0n;
+  let seenValue = false;
+
+  for (const token of expand(tokenize(text))) {
+    const word = normalize(token);
+
+    if (NEGATIVES.has(word)) {
+      if (seenValue) {
+        throw new Error(`unexpected '${token}' after a number`);
+      }
+      negative = true;
+    } else if (/^\d+$/.test(word)) {
+      current += BigInt(word);
+      seenValue = true;
+    } else if (word in UNITS) {
+      current += BigInt(UNITS[word]);
+      seenValue = true;
+    } else if (word in TENS) {
+      current += BigInt(TENS[word]);
+      seenValue = true;
+    } else if (word === 'hundred') {
+      current = (current === 0n ? 1n : current) * 100n;
+      seenValue = true;
+    } else if (word in SCALES) {
+      total += (current === 0n ? 1n : current) * SCALES[word];
+      current = 0n;
+      seenValue = true;
+    } else if (FILLER.has(word)) {
+      continue;
+    } else {
+      throw new Error(`'${token}' is not a number word`);
+    }
+  }
+
+  if (!seenValue) {
+    throw new Error(`no number words found in '${text}'`);
+  }
+
+  const result = total + current;
+  return negative ? -result : result;
+}
+
+/* ------------------------------------------------------------- UI & Audio */
 const q = document.getElementById('q');
 const result = document.getElementById('result');
 const reaction = document.getElementById('reaction');
@@ -303,19 +459,35 @@ function clear(cls, text) {
   reaction.textContent = '';
 }
 
-async function run() {
+function run() {
   const text = q.value;
   const mine = ++seq;
   if (!text.trim()) {
     clear('hint', 'waiting for words…');
     return;
   }
-  const res = await fetch('/api/parse?q=' + encodeURIComponent(text));
-  const data = await res.json();
+
+  let data;
+  try {
+    const value = wordsToNumber(text);
+    const display = formatBigInt(value);
+    const absStr = (value < 0n ? -value : value).toString();
+    data = {
+      ok: true,
+      value: value,
+      display: display,
+      digits: absStr.length,
+      isNegative: value < 0n,
+    };
+  } catch (err) {
+    data = {
+      ok: false,
+      error: err.message,
+    };
+  }
+
   if (mine !== seq) return;            // a newer keystroke already won
   if (data.ok) {
-    // data.display is grouped server-side, so huge values stay exact:
-    // JS numbers would lose digits past 2**53.
     const fresh = data.display !== last;
     result.className = 'num';
     result.textContent = data.display;
@@ -323,7 +495,7 @@ async function run() {
     if (fresh) {
       void result.offsetWidth;         // restart the CSS animation
       result.classList.add('pop');
-      const level = react(data.digits, data.value < 0);
+      const level = react(data.digits, data.isNegative);
       wooo(data.digits, level);
     }
     last = data.display;
